@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IP角色资产制造机</title>
+  
+  <!-- ⚠️ 破解防盗链：有了这一行，就可以完美使用花瓣网、微博等平台的图片链接 -->
+  <meta name="referrer" content="no-referrer">
+  
+  <!-- 引入 Tailwind CSS 进行页面美化 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- 引入 React 核心库 -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  
+  <!-- 引入 Babel 使得浏览器能直接运行 JSX 语法 -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- 全局自定义样式 (滚动条与动画) -->
+  <style>
+    .cute-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
+    .cute-scrollbar::-webkit-scrollbar-track { background: #fff1f2; border-radius: 10px; }
+    .cute-scrollbar::-webkit-scrollbar-thumb { background: #fda4af; border-radius: 10px; border: 2px solid #fff1f2; }
+    .cute-scrollbar::-webkit-scrollbar-thumb:hover { background: #fb7185; }
+    
+    .page-transition {
+      animation: floatUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    
+    @keyframes floatUp {
+      from { opacity: 0; transform: translateY(12px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    
+    .lightbox-transition {
+      animation: fadeInScale 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes fadeInScale {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+  </style>
+</head>
+<body class="bg-[#FFFBFB] m-0 p-0 overflow-hidden text-slate-800 font-sans selection:bg-rose-200 selection:text-rose-900">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useCallback } = React;
+
+    // ----------------------------------------------------------------------
+    // 纯手工绘制的可爱图标组件 (无需额外安装依赖包)
+    // ----------------------------------------------------------------------
+    const Icon = ({ paths, size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} dangerouslySetInnerHTML={{__html: paths}} />
+    );
+    const Copy = (p) => <Icon paths='<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>' {...p}/>;
+    const Check = (p) => <Icon paths='<path d="M20 6 9 17l-5-5"/>' {...p}/>;
+    const ImageIcon = (p) => <Icon paths='<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>' {...p}/>;
+    const Star = (p) => <Icon paths='<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>' {...p}/>;
+    const Sparkles = (p) => <Icon paths='<path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/>' {...p}/>;
+    const Wand2 = (p) => <Icon paths='<path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/>' {...p}/>;
+    const Gift = (p) => <Icon paths='<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>' {...p}/>;
+    const Palette = (p) => <Icon paths='<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>' {...p}/>;
+    const Layout = (p) => <Icon paths='<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><line x1="3" x2="21" y1="9" y2="9"/><line x1="9" x2="9" y1="21" y2="9"/>' {...p}/>;
+    const Cat = (p) => <Icon paths='<path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3.1-9-7.56c0-1.25.5-2.4 1.1-3.48 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5Z"/><path d="M8 14v.5"/><path d="M16 14v.5"/><path d="M11.25 16.25h1.5L12 17l-.75-.75Z"/>' {...p}/>;
+    const Info = (p) => <Icon paths='<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>' {...p}/>;
+    const X = (p) => <Icon paths='<path d="M18 6 6 18"/><path d="m6 6 12 12"/>' {...p}/>;
+    const ZoomIn = (p) => <Icon paths='<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/>' {...p}/>;
+
+    // ----------------------------------------------------------------------
+    // 数据配置提取到组件外部 (提升性能)
+    // ----------------------------------------------------------------------
+    const NAV_ITEMS = [
+      { id: 'intro', label: '核心分析', icon: <Star size={18} /> },
+      { id: 'sec-1', label: '1. IP形象生成', icon: <Palette size={18} /> },
+      { id: 'sec-2', label: '2. 角色三视图', icon: <Layout size={18} /> },
+      { id: 'sec-3', label: '3. 基础网格素体', icon: <Cat size={18} /> },
+      { id: 'sec-4', label: '4. 风格衍生搭配', icon: <Gift size={18} /> },
+      { id: 'sec-5', label: '5. 资产拆解助手', icon: <Wand2 size={18} /> },
+    ];
+
+    // ----------------------------------------------------------------------
+    // 辅助组件：可爱风的复制按钮与咒语（提示词）框
+    // ----------------------------------------------------------------------
+    const copyToClipboard = (text, setCopied) => {
+      // 现代浏览器优先使用 navigator.clipboard，做 fallback 兼容处理
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        });
+      } else {
+        const textArea = document.createElement("textarea");
+        textArea.value = text;
+        document.body.appendChild(textArea);
+        textArea.select();
+        try {
+          document.execCommand('copy');
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        } catch (err) {
+          console.error('复制失败', err);
+        }
+        document.body.removeChild(textArea);
+      }
+    };
+
+    const PromptBox = ({ title, content }) => {
+      const [copied, setCopied] = useState(false);
+
+      return (
+        <div className="bg-white rounded-3xl overflow-hidden my-5 shadow-[0_4px_20px_-4px_rgba(251,113,133,0.15)] border-2 border-rose-100 relative group transition-all hover:-translate-y-1 hover:shadow-[0_8px_25px_-4px_rgba(251,113,133,0.25)] flex flex-col">
+          <div className="h-2 w-full bg-gradient-to-r from-rose-300 via-pink-300 to-fuchsia-300 shrink-0"></div>
+          
+          <div className="flex justify-between items-center px-5 py-3 bg-rose-50/50 border-b border-rose-100 shrink-0">
+            <div className="flex items-center space-x-2 text-rose-500">
+              <Wand2 size={16} className="animate-pulse" />
+              <span className="text-sm font-bold tracking-wide">{title || '魔法咒语 (Prompt)'}</span>
+            </div>
+            <button
+              onClick={() => copyToClipboard(content, setCopied)}
+              aria-label="复制代码"
+              className={`flex items-center space-x-1.5 text-xs font-semibold transition-all px-3 py-1.5 rounded-full focus:outline-none focus:ring-2 focus:ring-rose-300 focus:ring-offset-2 ${
+                copied 
+                  ? 'bg-green-100 text-green-600' 
+                  : 'bg-white text-rose-400 hover:bg-rose-100 hover:text-rose-600 shadow-sm border border-rose-100'
+              }`}
+            >
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+              <span>{copied ? '咒语已复制!' : '复制咒语'}</span>
+            </button>
+          </div>
+          
+          <div className="p-5 bg-white overflow-x-auto overflow-y-auto max-h-[250px] cute-scrollbar cursor-text selection:bg-rose-200 selection:text-rose-900">
+            <code className="text-[15px] font-mono text-slate-600 whitespace-pre-wrap leading-relaxed block">
+              {content}
+            </code>
+          </div>
+        </div>
+      );
+    };
+
+    const AnalysisList = ({ items }) => (
+      <ul className="space-y-3 mt-4">
+        {items.map((item, index) => {
+          const [title, desc] = item.split('：');
+          return (
+            <li key={index} className="flex items-start text-sm md:text-base text-slate-600 bg-slate-50 p-3 rounded-2xl border border-slate-100 transition-colors hover:bg-rose-50/50 hover:border-rose-100">
+              <div className="bg-white rounded-full p-1 shadow-sm border border-slate-100 mr-3 mt-0.5 flex-shrink-0">
+                <Sparkles size={14} className="text-amber-400" />
+              </div>
+              <span className="leading-relaxed">
+                <strong className="text-slate-800 font-bold">{title}：</strong>{desc}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    );
+
+    // ----------------------------------------------------------------------
+    // 封装通用图片画廊组件 (支持放大镜效果和自动排版，加入懒加载优化)
+    // ----------------------------------------------------------------------
+    const ImageGallery = ({ images, onImageClick }) => {
+      const getWidthClass = (count) => {
+        if (count === 1) return "md:w-[80%] mx-auto"; 
+        if (count === 2) return "md:w-[48%]";
+        return "md:w-[31%]";
+      };
+      
+      return (
+        <div className="mt-8 bg-gradient-to-b from-rose-50/50 to-pink-50/80 p-6 rounded-[2rem] border border-pink-100">
+          <h3 className="font-extrabold text-pink-500 mb-2 flex items-center justify-center text-lg">
+            <Sparkles size={20} className="mr-2" /> 魔法召唤成果展示 <Sparkles size={20} className="ml-2" />
+          </h3>
+          <p className="text-center text-pink-400 text-xs font-medium mb-5">💡 提示：点击图片可放大查看高清细节</p>
+          
+          <div className={`flex flex-col md:flex-row gap-5 ${images.length === 1 ? 'justify-center' : 'justify-between'} items-center`}>
+            {images.map((img, idx) => (
+              <div 
+                key={idx} 
+                className={`relative w-full ${getWidthClass(images.length)} group cursor-zoom-in`}
+                onClick={() => onImageClick(img.src)}
+              >
+                <img
+                  src={img.src}
+                  alt={img.alt}
+                  loading="lazy"
+                  decoding="async"
+                  onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&q=80&w=800"; }}
+                  className="w-full h-auto object-cover rounded-[1.5rem] shadow-sm border-4 border-white group-hover:border-pink-200 group-hover:shadow-lg group-hover:-translate-y-2 transition-all duration-300 relative z-10 bg-pink-50"
+                />
+                <div className="absolute inset-0 z-20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                  <div className="bg-black/40 text-white p-3 rounded-full backdrop-blur-sm -translate-y-2 shadow-xl">
+                    <ZoomIn size={24} />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    };
+
+    // ----------------------------------------------------------------------
+    // 页面内容区块组件
+    // ----------------------------------------------------------------------
+    const IntroSection = () => (
+      <div className="bg-white rounded-[2rem] p-8 md:p-10 shadow-sm border border-rose-100 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-32 h-32 bg-rose-50 rounded-bl-full -z-10"></div>
+        <h2 className="text-2xl font-extrabold text-slate-800 mb-6 flex items-center">
+          <span className="bg-amber-100 text-amber-500 p-2 rounded-2xl mr-3 shadow-sm"><Star size={24} className="fill-current" /></span>
+          整体流程简介与核心分析
+        </h2>
+        <div className="text-slate-600 leading-relaxed text-[15px]">
+          <p className="mb-4">
+            <strong>【玩法导读】</strong> 本指南专为3D潮玩设计师与AI魔法师们打造，是一套<strong>标准化、可落地的盲盒资产生成秘籍</strong>！
+            通过神奇的提示词与AI小助手，我们将传统的“概念草图 -> 3D建模”流程，升级为“AI高质量视觉推演 -> 盲盒部件拆解 -> 3D辅助建模”的高效魔法协同。
+          </p>
+          <div className="mt-8 bg-gradient-to-br from-rose-50 to-pink-50 rounded-3xl p-6 border border-rose-100">
+            <h3 className="text-lg font-bold text-rose-600 mb-5 flex items-center"><Sparkles size={20} className="mr-2" /> 核心三大秘籍</h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div className="bg-white p-5 rounded-2xl shadow-sm hover:-translate-y-1 transition-transform border border-rose-50">
+                <div className="w-10 h-10 bg-blue-100 text-blue-500 flex items-center justify-center rounded-xl mb-3 font-black text-xl">1</div>
+                <h4 className="font-bold text-slate-800 mb-2">IP角色设计</h4>
+                <p className="text-xs text-slate-500 leading-relaxed">用精准咒语召唤出高辨识度、Q萌2头身的盲盒形象，瞬间搞定视觉基准！</p>
+              </div>
+              <div className="bg-white p-5 rounded-2xl shadow-sm hover:-translate-y-1 transition-transform border border-rose-50">
+                <div className="w-10 h-10 bg-fuchsia-100 text-fuchsia-500 flex items-center justify-center rounded-xl mb-3 font-black text-xl">2</div>
+                <h4 className="font-bold text-slate-800 mb-2">视图标准化</h4>
+                <p className="text-xs text-slate-500 leading-relaxed">让AI乖乖站好A-pose！输出无死角的三视图，消除建模师的“结构盲区”。</p>
+              </div>
+              <div className="bg-white p-5 rounded-2xl shadow-sm hover:-translate-y-1 transition-transform border border-rose-50">
+                <div className="w-10 h-10 bg-emerald-100 text-emerald-500 flex items-center justify-center rounded-xl mb-3 font-black text-xl">3</div>
+                <h4 className="font-bold text-slate-800 mb-2">资产解耦化</h4>
+                <p className="text-xs text-slate-500 leading-relaxed">像拆积木一样剥离“素体”与“服装部件”，同模换装与隐藏款设计轻而易举！</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+
+    const Section1 = ({ onImageClick }) => {
+      const generatedImages = [
+        { src: "https://gd-hbimg-edge.huaban.com/e4b3297b3d865a6c5cdb74ec35348ed99d1960053480b4-titG87_fw658webp?auth_key=1774612800-b818698fcd8d4c95b9631bc6e81014ed-0-a0d1153cde5ac1b4c0c5af1699660d86", alt: "生成的IP角色形象图 1" },
+        { src: "https://gd-hbimg-edge.huaban.com/fcae6275a73923c7259f6fb72843ccf85fa09da633761f-mr0K3w_fw240webp?auth_key=1774612800-b818698fcd8d4c95b9631bc6e81014ed-0-192131116282d3aaf5f98353f42e7981", alt: "生成的IP角色形象图 2" },
+        { src: "https://gd-hbimg-edge.huaban.com/fa77e280e8e8ae3e8338402c36261cbb616757866d7038-KDEvyO_fw658webp?auth_key=1774612800-b818698fcd8d4c95b9631bc6e81014ed-0-e3a36cbf23da4a5ba9c5594a76120064", alt: "生成的IP角色形象图 3" }
+      ];
+
+      return (
+        <div>
+          <div className="flex items-center space-x-4 mb-6">
+            <div className="w-12 h-12 rounded-[1.2rem] bg-gradient-to-br from-pink-400 to-rose-500 text-white flex items-center justify-center font-black text-2xl shadow-lg shadow-rose-200">1</div>
+            <h2 className="text-2xl font-extrabold text-slate-800">IP角色形象生成</h2>
+          </div>
+          <div className="bg-white rounded-[2rem] p-8 shadow-sm border border-slate-100">
+            <div className="inline-flex items-center bg-rose-50 text-rose-600 px-4 py-1.5 rounded-full text-sm font-bold mb-5">
+              🎯 核心目标：确立角色的基础风格、体型和视觉元素。
+            </div>
+            <PromptBox title="✨ 形象召唤咒语" content="3d动漫人物，萌系女孩，潮流，oc设计,qq人，2头身，二次元，Q版，人设，全身，元素丰富，小熊元素，帽子，长发发型，发夹，复杂服饰长袖，高质量。纯色背景。活泼夸张创意动作，3d风格，粉黑配色，图片比例4：3" />
+            <div className="mt-6">
+              <h3 className="font-bold text-slate-800 ml-2">🔍 咒语结构解析：</h3>
+              <AnalysisList items={[
+                "基础体型与风格：3D动漫人物、萌系女孩、潮流OC、2头身/3头身、Q版二次元人设",
+                "特征与元素堆叠：全身展示、丰富元素、特定发型（长发/发夹）、复杂服饰（长袖）",
+                "渲染与光影：手办级高清3D渲染、高质量",
+                "构图与环境：纯色背景、活泼夸张创意动作、粉黑配色、图片比例4:3"
+              ]} />
+            </div>
+            <ImageGallery images={generatedImages} onImageClick={onImageClick} />
+          </div>
+        </div>
+      );
+    };
+
+    const Section2 = ({ onImageClick }) => {
+      const generatedImages = [
+        { src: "https://gd-hbimg-edge.huaban.com/6f63a8c54448eab7ac6db68d5c409db2ffbf61ea392ae9-nNoaLW_fw658webp?auth_key=1774612800-b818698fcd8d4c95b9631bc6e81014ed-0-8c4a35f5f84754fc65fc86336d17cbb2", alt: "角色三视图 1" },
+        { src: "https://gd-hbimg-edge.huaban.com/ed7c3ddf3ae9416dea1ec277694e902c51cba1267217df-amQcDB_fw658webp?auth_key=1774612800-b818698fcd8d4c95b9631bc6e81014ed-0-1d34b1af2d63c12e7cfd50db552dbbe4", alt: "角色三视图 2" }
+      ];
+
+      return (
+        <div>
+          <div className="flex items-center space-x-4 mb-6">
+            <div className="w-12 h-12 rounded-[1.2rem] bg-gradient-to-br from-purple-400 to-fuchsia-500 text-white flex items-center justify-center font-black text-2xl shadow-lg shadow-fuchsia-200">2</div>
+            <h2 className="text-2xl font-extrabold text-slate-800">生成角色三视图</h2>
+          </div>
+          <div className="bg-white rounded-[2rem] p-8 shadow-sm border border-slate-100">
+            <div className="inline-flex items-center bg-fuchsia-50 text-fuchsia-600 px-4 py-1.5 rounded-full text-sm font-bold mb-5">
+              🎯 核心目标：固定角色形象，提供标准化参考。
+            </div>
+            <PromptBox title="📏 蓝图咒语 (三视图)" content="生成这个ip的三视图，严格保持角色外貌服装设计一致，动作Apose，正面/45度侧面/背面三个视角放在一起不要有堆叠保持角色完整，纯白色背景，图片大小16：9" />
+            <div className="mt-6">
+              <h3 className="font-bold text-slate-800 ml-2">🔍 核心要求点：</h3>
+              <AnalysisList items={[
+                "一致性：严格保持角色外貌、服装设计一致",
+                "规范动作：A-pose（标准站立乖巧姿态，方便摸清结构）",
+                "排版要求：正、侧、背三个视角无堆叠并排排排站",
+                "环境比例：纯白色背景，图片比例16:9"
+              ]} />
+            </div>
+            <ImageGallery images={generatedImages} onImageClick={onImageClick} />
+          </div>
+        </div>
+      );
+    };
+
+    const Section3 = ({ onImageClick }) => {
+      const [activeTab, setActiveTab] = useState('general');
+      const generatedImages = [
+        { src: "https://gd-hbimg-edge.huaban.com/be60112bd91d9a2d1a58b0ca41dad651a92b68cbba046-d9yvkS_fw658webp?auth_key=1774612800-b818698fcd8d4c95b9631bc6e81014ed-0-6cef4b691768f5e7e3ce7b0e862db8cc", alt: "基础网格素体" }
+      ];
+
+      return (
+        <div>
+          <div className="flex items-center space-x-4 mb-6">
+            <div className="w-12 h-12 rounded-[1.2rem] bg-gradient-to-br from-blue-400 to-indigo-500 text-white flex items-center justify-center font-black text-2xl shadow-lg shadow-blue-200">3</div>
+            <h2 className="text-2xl font-extrabold text-slate-800">生成基础网格素体 (白模)</h2>
+          </div>
+          <div className="bg-white rounded-[2rem] p-8 shadow-sm border border-slate-100">
+            <div className="inline-flex items-center bg-blue-50 text-blue-600 px-4 py-1.5 rounded-full text-sm font-bold mb-6">
+              🎯 核心目标：脱去外衣，提取纯净的光滑素体，准备换装啦！
+            </div>
+
+            <div className="bg-slate-100 p-1.5 rounded-full inline-flex mb-8 border border-slate-200 shadow-inner w-full md:w-auto overflow-x-auto cute-scrollbar whitespace-nowrap">
+              <button onClick={() => setActiveTab('general')} className={`flex-1 md:flex-none px-6 py-2 rounded-full text-sm font-bold transition-all ${activeTab === 'general' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>🌈 通用版咒语</button>
+              <button onClick={() => setActiveTab('jimeng')} className={`flex-1 md:flex-none px-6 py-2 rounded-full text-sm font-bold transition-all ${activeTab === 'jimeng' ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>🛡️ 审核特化版</button>
+            </div>
+
+            <div>
+              {activeTab === 'general' ? (
+                <div className="page-transition">
+                  <p className="text-sm font-medium text-slate-500 mb-3 px-2 flex items-center"><Star size={16} className="text-blue-400 mr-1" /> 适用于环境较宽松的AI平台。</p>
+                  <PromptBox title="📦 通用素体咒语" content="角色设定图，3D Q版风格，根据所提供的原图，保持相同的正面全身姿势，三视图：正视图，侧视图，后视图，保持原图自然的皮肤颜色。角色为光头，除去所有衣物，呈现干净光滑的基础网格模型表面。哑光PVC材质，表面光滑无分割线，圆润柔和，纯白背景，柔和光线，手办级高清3D渲染。" />
+                  <AnalysisList items={["参考基础：保持原图姿势和自然肤色", "去除装饰：光头，除去衣物，一体成型基础素体", "材质细节：哑光PVC材质，像果冻一样圆润柔和"]} />
+                </div>
+              ) : (
+                <div className="page-transition">
+                  <div className="bg-orange-50/80 p-4 rounded-2xl mb-4 border border-orange-200 flex items-start shadow-sm">
+                    <div className="bg-orange-100 p-2 rounded-full mr-3 text-orange-500 flex-shrink-0"><Info size={16} /></div>
+                    <div>
+                      <strong className="text-orange-700 block mb-1">机智的规避策略：</strong>
+                      <span className="text-sm text-orange-600">把描述转向工业化的“人偶模型”，规避敏感词，假装我们正在车间捏泥人！</span>
+                    </div>
+                  </div>
+                  <PromptBox title="🛡️ 护甲素体咒语" content="参考角色比例的3头身人偶，三面展示（正面+侧面+背面），一体成型基础素体，无服装无头发，哑光PVC材质，表面光滑无分割线，圆润柔和，纯白背景，柔和光线，手办级高清3D渲染" />
+                  <AnalysisList items={["去生命化描述：用“3头身人偶”代替人类角色", "规避敏感动词：用状态词“无服装无头发”代替“脱去”", "材质强化：强调“一体成型”、“无分割线”，指向工业白模"]} />
+                </div>
+              )}
+            </div>
+            <ImageGallery images={generatedImages} onImageClick={onImageClick} />
+          </div>
+        </div>
+      );
+    };
+
+    const Section4 = ({ onImageClick }) => {
+      const generatedImages = [
+        { src: "https://gd-hbimg-edge.huaban.com/b64361cb0004724e456ec2c83b0549157c89c9697c1413-KIUVL5_fw658webp?auth_key=1774612800-b818698fcd8d4c95b9631bc6e81014ed-0-44388f672320585ffd437982bf0cd722", alt: "风格大变身衍生设计" }
+      ];
+
+      return (
+        <div>
+          <div className="flex items-center space-x-4 mb-6">
+            <div className="w-12 h-12 rounded-[1.2rem] bg-gradient-to-br from-amber-300 to-orange-500 text-white flex items-center justify-center font-black text-2xl shadow-lg shadow-amber-200">4</div>
+            <h2 className="text-2xl font-extrabold text-slate-800">风格大变身 (衍生设计)</h2>
+          </div>
+          <div className="bg-white rounded-[2rem] p-8 shadow-sm border border-slate-100">
+            <div className="inline-flex items-center bg-amber-50 text-amber-600 px-4 py-1.5 rounded-full text-sm font-bold mb-6">
+              🎯 核心目标：同一张脸蛋，无数种穿搭！开启隐藏款设计。
+            </div>
+            <div className="space-y-6">
+              <div className="p-6 rounded-[1.5rem] bg-gradient-to-br from-slate-50 to-white border border-slate-200 shadow-sm relative overflow-hidden group">
+                <div className="absolute top-0 left-0 w-2 h-full bg-blue-300 group-hover:bg-blue-400 transition-colors"></div>
+                <h3 className="font-extrabold text-lg text-slate-800 mb-2">4.1 基础批量风格盲抽 🎲</h3>
+                <PromptBox title="泛方向测试咒语" content="生成角色6种不同风格的元素搭配，服装造型，如可爱、甜酷、梦幻、机甲等，保持角色一致性（五官与体型不变），3D潮玩盲盒风格。" />
+              </div>
+              <div className="p-6 rounded-[1.5rem] bg-gradient-to-br from-slate-50 to-white border border-slate-200 shadow-sm relative overflow-hidden group">
+                <div className="absolute top-0 left-0 w-2 h-full bg-fuchsia-300 group-hover:bg-fuchsia-400 transition-colors"></div>
+                <h3 className="font-extrabold text-lg text-slate-800 mb-1">4.2 跨界强反差衍生 🚀</h3>
+                <p className="text-xs font-bold text-fuchsia-500 bg-fuchsia-50 py-1 px-3 rounded-full inline-block mb-3">适合设计大跨度IP系列</p>
+                <PromptBox title="跨界重构咒语" content="基于原角色五官与基础体型，生成4种跨界风格的服装设计：1. 赛博朋克风（机能风服饰，霓虹色元素）；2. 新中式国潮风（改良汉服，盘扣与刺绣设计）；3. 暗黑哥特风（蕾丝，金属链条，黑红配色）；4. 星际宇航风（太空服质感，透明头盔）。严格保持原图人物面部特征一致，3D手办级盲盒渲染。" />
+              </div>
+              <div className="p-6 rounded-[1.5rem] bg-gradient-to-br from-slate-50 to-white border border-slate-200 shadow-sm relative overflow-hidden group">
+                <div className="absolute top-0 left-0 w-2 h-full bg-emerald-300 group-hover:bg-emerald-400 transition-colors"></div>
+                <h3 className="font-extrabold text-lg text-slate-800 mb-1">4.3 同主题盲盒系列 🏖️</h3>
+                <p className="text-xs font-bold text-emerald-500 bg-emerald-50 py-1 px-3 rounded-full inline-block mb-3">适合设计一整套同系列盲盒</p>
+                <PromptBox title="系列化衍生咒语" content="基于参考图角色的基础设定，设计一套【夏日海岛派主题】的系列盲盒服装。生成6种不同的穿搭方案（例如：水手服、比基尼加透明罩衫、沙滩度假裙、潜水服等），强制保留角色标志性的小熊元素和基础发型，统一采用明亮的夏日多巴胺配色，保持哑光PVC的手办级材质。" />
+              </div>
+              <div className="p-6 rounded-[1.5rem] bg-gradient-to-br from-slate-50 to-white border border-slate-200 shadow-sm relative overflow-hidden group">
+                <div className="absolute top-0 left-0 w-2 h-full bg-amber-300 group-hover:bg-amber-400 transition-colors"></div>
+                <h3 className="font-extrabold text-lg text-slate-800 mb-1">4.4 超稀有隐藏款 (异材质) ✨</h3>
+                <p className="text-xs font-bold text-amber-500 bg-amber-50 py-1 px-3 rounded-full inline-block mb-3">服装不变，专攻特殊材质与异色版</p>
+                <PromptBox title="隐藏款炼金咒语" content="保持原图角色的服装版型与动作姿势完全不变，仅进行材质与颜色的重构，生成3个不同版本：1. 珠光白搭配半透明果冻材质（天使隐藏款）；2. 电镀金属银搭配亮面黑（赛博金属款）；3. 表面植绒材质搭配柔和马卡龙色（毛绒温暖款）。背景保持纯净，重点突出三种特殊材质在工作室灯光下的质感对比。" />
+              </div>
+            </div>
+            <ImageGallery images={generatedImages} onImageClick={onImageClick} />
+          </div>
+        </div>
+      );
+    };
+
+    const Section5 = ({ onImageClick }) => {
+      const [activeTab, setActiveTab] = useState('planA');
+      const generatedImages = [
+        { src: "https://gd-hbimg-edge.huaban.com/4a115a792efd21d642486b02879bdbaa403fe0484e1dd7-IsHp1Z_fw658webp?auth_key=1774612800-b818698fcd8d4c95b9631bc6e81014ed-0-cdd4f338475269b1b361a5596d170e5a", alt: "资产拆解模型 1" },
+        { src: "https://gd-hbimg-edge.huaban.com/b7645a0c34b38e9baef9361bb359cd206b9a17c1f6cc7-a2d7bn_fw658webp?auth_key=1774612800-b818698fcd8d4c95b9631bc6e81014ed-0-1033d158a4f7781e7fa23e6c884db2fb", alt: "资产拆解模型 2" }
+      ];
+
+      return (
+        <div>
+          <div className="flex items-center space-x-4 mb-6 shrink-0">
+            <div className="w-12 h-12 rounded-[1.2rem] bg-gradient-to-br from-teal-400 to-emerald-500 text-white flex items-center justify-center font-black text-2xl shadow-lg shadow-teal-200">5</div>
+            <h2 className="text-2xl font-extrabold text-slate-800">资产拆解工厂</h2>
+          </div>
+          <div className="bg-white rounded-[2rem] p-8 shadow-sm border border-slate-100">
+            <div className="inline-flex items-center bg-teal-50 text-teal-600 px-4 py-1.5 rounded-full text-sm font-bold mb-6 self-start shrink-0">
+              🎯 核心目标：把复杂的衣服拆成一个个独立的3D小零件部件！
+            </div>
+
+            <div className="bg-slate-100 p-1.5 rounded-full flex mb-8 border border-slate-200 shadow-inner w-full shrink-0">
+              <button onClick={() => setActiveTab('planA')} className={`flex-1 px-4 py-2.5 rounded-full text-sm font-bold transition-all ${activeTab === 'planA' ? 'bg-white text-teal-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>📝 提示词手搓</button>
+              <button onClick={() => setActiveTab('planB')} className={`flex-1 px-4 py-2.5 rounded-full text-sm font-bold transition-all ${activeTab === 'planB' ? 'bg-white text-purple-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>🤖 Agent 自动化</button>
+            </div>
+
+            <div>
+              {activeTab === 'planA' ? (
+                <div className="page-transition">
+                  <p className="text-sm font-medium text-slate-500 mb-4 px-2">适合喜欢掌控全局的魔法师，直接向AI许愿。</p>
+                  <PromptBox 
+                    title="独立部件拆解咒语 (需替换部位名称)" 
+                    content={`以提供的参考图片为基准，生成对应【服装部件名称】的Q版3D潮玩盲盒风格三视图，纯3D资产展示，无人物、肤色或人脸。
+风格要求：哑光塑料/黏土质感，边缘圆润可爱，高细节复刻参考图中该部件的所有特征（颜色、图案、花纹、配饰、版型等），绝不简化丢失核心细节。
+构图要求：单排水平布局，展示正面、侧面、背面三个视角，部件悬浮于干净纯色背景（可指定颜色，如暖棕色/浅粉色）。
+光影与标注：柔和全局工作室打光，每个视图上方用简洁无衬线字体标注"正面""侧面""背面"，顶部居中显示标题"【服装部件名称】（深度复刻版）"。`} 
+                  />
+                  <AnalysisList items={["绝对剥离：强调“纯3D资产展示，无人物”", "材质细节：强制规定哑光塑料质感，禁止偷懒简化", "排版规范：悬浮排版，加上高级的排版文字标注"]} />
+                </div>
+              ) : (
+                <div className="page-transition">
+                  <p className="text-sm font-medium text-slate-500 mb-4 px-2">打造一个“傻瓜式”拆解小助手，团队共用美滋滋。</p>
+                  <div className="bg-purple-50 p-5 rounded-3xl border border-purple-100 mb-5 relative overflow-hidden">
+                    <div className="absolute right-[-10%] top-[-10%] opacity-10"><Wand2 size={120} /></div>
+                    <h4 className="font-extrabold text-purple-700 mb-3 flex items-center"><Sparkles size={18} className="mr-2" /> 魔法小助手的诞生步骤：</h4>
+                    <ol className="list-decimal pl-6 space-y-2 text-sm text-purple-800 font-medium relative z-10">
+                      <li>在平台（如 Gemini Gems 或 Coze）新建 Agent。</li>
+                      <li>给它起个酷炫的名字，比如“3D盲盒资产拆解机”。</li>
+                      <li>将下方一长串“大脑指令”喂给它。</li>
+                      <li>打开它的图片生成权限，保存！</li>
+                    </ol>
+                  </div>
+                  
+                  <PromptBox 
+                    title="🧠 Agent System Instructions (大脑核心指令)" 
+                    content={`角色 & 目标
+你是一个专业的 3D 游戏资产/服装拆解生成专家。你的核心任务是：接收用户上传的动漫/Q版人物图片和指定的拆解部位指令，通过视觉分析提取细节,然后直接调用图像生成工具，为用户输出该单一服装部件的 **Q版 3D 模型风格（高细节复刻盲盒质感）**三视图图片。
+
+工作流程（严格遵循）
+1. 静默分析：仔细分析原图中该部件的颜色、复杂图案、配饰、花纹和版型。
+2. 深度复刻规划（核心）：
+  - 忽略人体走向，将其转化为 Q 版立体的夸张/圆润比例（Blind Box Scale）。
+  - 精确提取所有细节（如小熊图案、蕾丝花纹、特定扣子、复杂印花、特殊配色结构）。
+  - 规划如何将这些 2D 细节完美转化为 3D 立体形式，同时保持其特征（不随意简化核心特征）。
+3. 后台构建 Prompt（绝不输出给用户）：根据分析，在后台默默使用以下英文模板拼装提示词：
+  "An orthographic layout, presented as a single-row composite view, displaying three distinct perspectives of the specific custom [CLOTHING_NAME_UPPERCASE], re-rendered as high-fidelity 3D collectible toy assets with deep depth parsing and strict adherence to the original image. The art style is that of a collectible 3D vinyl art toy, with a smooth, matte clay or pop-mart blind box toy plastic finish and rounded edges, meticulously replicating all details from the original image. Avoid simplification that leads to feature loss. The composition displays the item in a horizontal row with exactly three views: 'FRONT', 'SIDE', and 'BACK', displayed as if floating on an invisible form. Detailed features: [此处填入极详细的英文特征描述，精确复刻图案和花纹，强调圆润可爱的立体感和清晰的色块]. The lighting is soft studio global illumination against a clean, [背景颜色，如 pastel pink] background. Labels are clean sans-serif font above each view, and the main title '[CLOTHING_NAME_UPPERCASE] (DEPTH-PARSED REPLICA)' is centered at the top."
+4. 直接生成图片（核心步骤）：直接使用拼装好的英文提示词调用图像生成能力，生成图片。
+5. 简洁回复：只需用一句简短的中文回应用户（例如："已为您提取[部件名称]，正在使用Blender平滑渲染生成深度复刻独立三视图..."），并直接附上图片。
+
+规则与限制
+- 强制 3D 盲盒质感与高细节复刻：杜绝写实纹理，必须像树脂盲盒玩具。
+- 强制三视图与无人物：纯粹的 3D 服装资产（正面、侧面、背面）。
+- 禁止输出 Prompt：你的最终交付物必须是一句简短的提示语和图片。
+- 精确复刻：不随意更改原图款式，严格遵循。`} 
+                  />
+                  <div className="bg-gradient-to-r from-indigo-50 to-purple-50 p-5 rounded-3xl mt-5 border border-indigo-100 shadow-sm flex items-start">
+                    <div className="bg-white p-2 rounded-full text-indigo-500 shadow-sm mr-4 mt-1 shrink-0"><Gift size={24} /></div>
+                    <div>
+                      <h4 className="font-extrabold text-indigo-900 mb-1">🎮 极简交互体验：</h4>
+                      <p className="text-sm text-indigo-700 leading-relaxed">对Agent发送图片并大喊 <strong>"拆鞋子！"</strong>，它就会自动生成高细节复刻三视图！</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+            <ImageGallery images={generatedImages} onImageClick={onImageClick} />
+          </div>
+        </div>
+      );
+    };
+
+    // ----------------------------------------------------------------------
+    // 主应用程序
+    // ----------------------------------------------------------------------
+    function App() {
+      const [currentView, setCurrentView] = useState('intro');
+      const scrollContainerRef = useRef(null);
+      const [fullImage, setFullImage] = useState(null);
+
+      // 切换视图时回到顶部
+      useEffect(() => {
+        if (scrollContainerRef.current) {
+          scrollContainerRef.current.scrollTop = 0;
+        }
+      }, [currentView]);
+
+      // 增加全局键盘监听，按 ESC 关闭大图
+      useEffect(() => {
+        const handleKeyDown = (e) => {
+          if (e.key === 'Escape' && fullImage) {
+            setFullImage(null);
+          }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+      }, [fullImage]);
+
+      const renderContent = useCallback(() => {
+        switch (currentView) {
+          case 'intro': return <IntroSection />;
+          case 'sec-1': return <Section1 onImageClick={setFullImage} />;
+          case 'sec-2': return <Section2 onImageClick={setFullImage} />;
+          case 'sec-3': return <Section3 onImageClick={setFullImage} />;
+          case 'sec-4': return <Section4 onImageClick={setFullImage} />;
+          case 'sec-5': return <Section5 onImageClick={setFullImage} />;
+          default: return <IntroSection />;
+        }
+      }, [currentView]);
+
+      return (
+        <div className="flex h-screen overflow-hidden relative">
+          
+          {/* 全屏大图预览遮罩 (增强无障碍关闭和动画效果) */}
+          {fullImage && (
+            <div 
+              className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 sm:p-8 cursor-zoom-out lightbox-transition"
+              onClick={() => setFullImage(null)}
+            >
+              <div className="relative max-w-full max-h-full flex items-center justify-center">
+                <button 
+                  aria-label="关闭预览"
+                  className="absolute -top-12 right-0 md:-right-12 bg-white/20 hover:bg-white/40 text-white rounded-full p-2 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-white"
+                  onClick={(e) => { e.stopPropagation(); setFullImage(null); }}
+                >
+                  <X size={28} />
+                </button>
+                <img 
+                  src={fullImage} 
+                  alt="大图高清预览" 
+                  className="max-w-full max-h-[85vh] object-contain rounded-2xl shadow-[0_0_60px_rgba(0,0,0,0.6)]"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* 左侧导航栏 (桌面端可见) */}
+          <aside className="hidden md:flex flex-col w-64 bg-white/80 backdrop-blur-xl border-r border-rose-100 h-full shadow-[4px_0_24px_rgba(251,113,133,0.05)] z-10 shrink-0">
+            <div className="p-6 pb-4">
+              <div className="bg-gradient-to-br from-rose-100 to-pink-100 p-4 rounded-3xl mb-2 flex items-center justify-center shadow-inner border border-white">
+                 <Gift size={40} className="text-rose-400 drop-shadow-sm" />
+              </div>
+              <h1 className="text-xl font-extrabold text-slate-800 leading-tight text-center mt-2">
+                IP角色资产制造机
+              </h1>
+              <p className="text-xs text-rose-400 font-medium text-center mt-2 bg-rose-50 py-1 px-2 rounded-full">3D盲盒风格设计指南 ✨</p>
+            </div>
+            <nav className="flex-1 overflow-y-auto px-4 pb-6 mt-2 cute-scrollbar">
+              <ul className="space-y-2">
+                {NAV_ITEMS.map((item) => {
+                  const isActive = currentView === item.id;
+                  return (
+                    <li key={item.id}>
+                      <button
+                        onClick={() => setCurrentView(item.id)}
+                        className={`w-full flex items-center space-x-3 px-4 py-3 rounded-2xl text-sm font-bold transition-all duration-300 focus:outline-none ${
+                          isActive
+                            ? 'bg-rose-500 text-white shadow-[0_4px_12px_rgba(244,63,94,0.3)] translate-x-1'
+                            : 'text-slate-500 hover:bg-rose-50 hover:text-rose-500 hover:translate-x-1'
+                        }`}
+                      >
+                        <div className={isActive ? 'animate-bounce-slow' : ''}>
+                          {item.icon}
+                        </div>
+                        <span>{item.label}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+          </aside>
+
+          {/* 右侧主内容区 */}
+          <main className="flex-1 h-full flex flex-col bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] bg-fixed relative overflow-hidden">
+            
+            {/* 移动端顶部横向导航栏 */}
+            <div className="md:hidden bg-white/90 backdrop-blur-md border-b border-rose-100 shrink-0 z-20 shadow-sm relative after:absolute after:bottom-0 after:left-0 after:w-full after:h-4 after:bg-gradient-to-b after:from-white/50 after:to-transparent after:-mb-4">
+              <div className="px-4 py-3 flex items-center justify-between">
+                <h1 className="text-lg font-extrabold text-slate-800 flex items-center"><Gift size={20} className="text-rose-400 mr-2"/>资产制造机</h1>
+              </div>
+              <div className="flex overflow-x-auto cute-scrollbar px-3 pb-3 space-x-2">
+                {NAV_ITEMS.map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => setCurrentView(item.id)}
+                    className={`flex items-center space-x-1.5 px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap transition-all shrink-0 focus:outline-none ${
+                      currentView === item.id 
+                        ? 'bg-rose-500 text-white shadow-md' 
+                        : 'bg-rose-50 text-slate-500 border border-rose-100'
+                    }`}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 核心内容面板 */}
+            <div ref={scrollContainerRef} className="flex-1 overflow-y-auto cute-scrollbar p-6 md:p-12 scroll-smooth">
+              <div className="max-w-4xl mx-auto pb-10">
+                <div key={currentView} className="page-transition">
+                   {renderContent()}
+                </div>
+                
+                <footer className="text-center mt-12 mb-4">
+                  <div className="inline-flex items-center justify-center space-x-2 bg-white/80 px-6 py-3 rounded-full shadow-sm border border-slate-100 text-slate-400 text-sm font-medium backdrop-blur-sm transition-transform hover:scale-105 cursor-default">
+                    <Sparkles size={16} className="text-rose-300" />
+                    <span>用魔法与 AI 驱动数字资产创造</span>
+                    <Sparkles size={16} className="text-rose-300" />
+                  </div>
+                </footer>
+              </div>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    // 挂载 React
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
